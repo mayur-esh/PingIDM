@@ -1,0 +1,42 @@
+title: PingIDM Policy Validation Outside policy/managed by a Non-Administrator (CVE-2026-80325)
+id: 6f1c2d0e-8a3b-4c57-9e21-80325a0c0de1
+status: experimental
+description: |
+  Detects a REST ACTION request on the PingIDM policy endpoint outside policy/managed/ made by an
+  account without the openidm-admin role. Ping Identity says CVE-2026-80325 lets an authenticated user
+  run scripts on the IDM server through policy object validation, and the fix narrows the default access
+  rule from policy/* to policy/managed/*. Legitimate end-user pages validate against policy/managed/ only.
+references:
+  - https://support.pingidentity.com/s/article/PingIDM-SECADV202607
+  - https://nvd.nist.gov/vuln/detail/CVE-2026-80325
+  - https://pentestit.com/
+author: Mayuresh Dani (pentestit.com)
+date: 2026-12-14
+tags:
+  - attack.initial-access
+  - attack.t1190
+  - attack.execution
+  - attack.t1059
+  - cve.2026-80325
+  - detection.emerging-threats
+logsource:
+  product: pingidm
+  service: access
+  definition: 'PingIDM access audit events (access.audit.json from the JSON audit handler, or the same topic forwarded to a SIEM). Field names follow the Ping audit log reference.'
+detection:
+  selection:
+    request.operation: 'ACTION'
+    http.request.path|contains|all:
+      - '/openidm'
+      - '/policy/'
+  managed_path:
+    http.request.path|contains: '/policy/managed/'
+  dot_segment:
+    http.request.path|contains: '..'
+  filter_main_admin:
+    roles|contains: 'internal/role/openidm-admin'
+  condition: selection and not (managed_path and not dot_segment) and not filter_main_admin
+falsepositives:
+  - Custom end-user or provisioning applications that validate against policy paths other than managed objects
+  - Service accounts with internal/role/platform-provisioning that call policy validation for configuration objects
+level: high
